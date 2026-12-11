@@ -82,7 +82,7 @@ export function createAnalysis(React, d) {
  const pill = (text,on,click) => h('button',{type:'button',key:text,className:'cp-tab','aria-pressed':on,onClick:click},text);
  const attemptOrder=(a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id));
  const levelOptions=examLevels.filter(id=>d.defs[id]).map(id=>[id,d.defs[id].label]);
- const detailLabel=a=>compactSittingLabel(a);
+ const detailLabel=a=>d.eventLabel?d.eventLabel(a):compactSittingLabel(a);
  const grade=a=>a.status==='absent'?null: d.grade(a);
  function layout(row){
    if(row.kind!=='practice')return [];
@@ -236,7 +236,7 @@ export function createAnalysis(React, d) {
    const parts=section?.parts.map(x=>({...x,value:percent(row,x)}))||[];
    const progress=metrics(row);
    const partEntries=[...comparisonSessions(sittings.filter(a=>a.kind===row.kind&&(a.status==='absent'||d.structure(a)===d.structure(row))),d.examKey,d.structure).sessions];
-   const classmates=show?allAttempts.filter(x=>d.examKey(x)===d.examKey(row)&&d.structure(x)===d.structure(row)&&x.status!=='absent'&&x.studentId!==row.studentId):[];
+   const classmates=show?allAttempts.filter(x=>(d.comparableKey||d.examKey)(x)===(d.comparableKey||d.examKey)(row)&&d.structure(x)===d.structure(row)&&x.status!=='absent'&&x.studentId!==row.studentId):[];
    const buckets=new Map(); for(const a of classmates)buckets.set(a.studentId,[...(buckets.get(a.studentId)||[]),a]);
    const labels=new Map(students.map(x=>[x.id,x.name+(x.className?' · '+x.className:'')]));
    const choices=[...buckets].filter(([k,a])=>a.length===1&&labels.has(k)).map(([k])=>[k,labels.get(k)]).sort((a,b)=>a[1].localeCompare(b[1]));
@@ -269,7 +269,7 @@ export function createAnalysis(React, d) {
    const relevant=mode==='compare'?[...attempts].sort(attemptOrder).filter(a=>labels.has(a.studentId)&&d.defs[a.exam]):[];
    const metadataById=new Map((metadataAttempts||[]).filter(a=>a.recordMeta).map(a=>[a.id,a.recordMeta]));
    const exactRows=relevant.filter(a=>!noKnownSitting(a)).map(a=>!a.recordMeta&&metadataById.has(a.id)?{...a,recordMeta:metadataById.get(a.id)}:a);
-   const {sessions,unassigned}=comparisonSessions(exactRows,d.examKey,d.structure);
+   const {sessions,unassigned}=comparisonSessions(exactRows,d.comparableKey||d.examKey,d.structure);
    const groupName=a=>(group==='set'?a.setAtExam:a.classAtExam)||'归属未记录';
    const selectedRows=selected===null?relevant:relevant.filter(a=>selected.includes(groupName(a)));
    const exam=lvl||selectedRows.find(a=>!noKnownSitting(a))?.exam||selectedRows[0]?.exam||relevant[0]?.exam||levelOptions[0][0];
@@ -322,14 +322,14 @@ export function createAnalysis(React, d) {
      return [kinds[kind],label,custom?.length?'自定义满分 '+custom.map(([k,v])=>k.replace(/_max$/,'')+' '+v).join(' / '):null].filter(Boolean).join(' · ');
    }
    const levelsControl=options(levelOptions,exam,v=>{setLevel(v);setWhich('');setArea('');},'考试级别');
-   const sittingOptions=distinguish(matches.map(([id,rows])=>{
-     const typed=rows.filter(a=>a.status!=='absent');
-     const pick=typed[0]||rows[0];
-     const display=new Set(typed.map(detailLabel));
-     return [id,display.size>1?{...pick,recordMeta:{},template:'',source:'',kind:'mixed'}:pick];
-   }),a=>a.kind==='mixed'?'类型待核对 · '+(a.date||'日期未填'):detailLabel(a));
+   const eventKey=a=>d.eventKey?d.eventKey(a):JSON.stringify([a.date,a.kind,detailLabel(a)]);
+   const eventBuckets=new Map();
+   for(const entry of matches){const row=entry[1][0],key=eventKey(row);if(!eventBuckets.has(key))eventBuckets.set(key,{label:detailLabel(row),entries:[]});eventBuckets.get(key).entries.push(entry);}
+   const selectedEvent=session?eventKey(session[1][0]):'', eventEntries=eventBuckets.get(selectedEvent)?.entries||[];
+   const eventOptions=[...eventBuckets].map(([key,v])=>[key,v.label]);
    const recentOptions=groups.length>1?schemes.filter(id=>coverage.get(id).size>1).map(id=>['recent:'+id,schemeLabel(id)]):[];
-   const sittingControl=options(sittingOptions.length?sittingOptions:[['','暂无可选场次']],session?.[0]||'',v=>{setWhich(v);setArea('');},'考试场次');
+   const paperLabel=([id,rows],i)=>{const sample=rows.find(a=>a.status!=='absent')||rows[0],source=String(sample.source||'').trim(),safeSource=/\.(?:xlsx?|xlsm|csv|json)(?:\s|$)/i.test(source)?'':source;return [schemeLabel(JSON.parse(id)[1]||JSON.stringify([sample.exam,sample.kind,'totals',[]])),[...new Set(rows.map(groupName))].join(' / '),safeSource,rows.length+' 人',eventEntries.length>1?'记录 '+(i+1):''].filter(Boolean).join(' · ')};
+   const sittingControl=h(React.Fragment,null,options(eventOptions.length?eventOptions:[['','暂无可选考试']],selectedEvent,v=>{setWhich(eventBuckets.get(v)?.entries[0][0]||'');setArea('');},'考试日期与类型'),eventEntries.length>1&&same?options(eventEntries.map((entry,i)=>[entry[0],paperLabel(entry,i)]),session?.[0]||'',v=>{setWhich(v);setArea('');},'试卷 / 录分方式'):null);
    const recentControl=recentOptions.length?fold('各组最近成绩对比',h('div',{className:'cp-controls'},options([['','请选择'],...recentOptions],same?'':which,v=>{setWhich(v);setArea('');},'选择成绩类型'))):null;
    const selectedStatus=groups.length===0?'请选择至少一个班级或 SET。':groupsWithData.length===0?'所选班级或 SET 暂无可比的 '+d.defs[exam].label+' 成绩。':null;
    return h(React.Fragment,null,
