@@ -136,3 +136,53 @@
 .cambridge-reading-report th, .cambridge-reading-report td { padding: .5rem; border: 1px solid #cbd5df; text-align: start; vertical-align: top; }
 .cambridge-reading-report thead { background: #f0f4f7; color: #283746; }
 .cambridge-reading-report small { line-height: 1.35; }
+
+
+/* Unified assessment entry and readable score tables (2026-12-11). */
+.workspace .workspace-assessment-catalog{margin:14px 0;padding:18px}
+.workspace .workspace-assessment-catalog .section-title{margin-bottom:8px}
+.workspace .workspace-assessment-catalog .section-title p{margin:4px 0;color:#607468;font-size:13px}
+.workspace .workspace-event-list{display:grid;gap:0}
+.workspace .workspace-event-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #e5ebe3;padding:10px 0}
+.workspace .workspace-event-row>strong{font-size:14px;color:#294b3b;font-weight:650}
+.workspace .workspace-event-levels{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.workspace .workspace-event-levels button{display:flex;align-items:center;gap:6px;min-height:34px;padding:7px 11px;font-size:13px;font-weight:650;white-space:nowrap}
+.workspace .workspace-event-levels button small{font-size:11px;color:#687d70;margin:0}
+.workspace .workspace-assessment-select{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:12px}
+.workspace .workspace-assessment-select label{margin:0}
+.workspace .table-scroll{max-width:100%;min-width:0;overflow:auto;border:1px solid #e1e7de;border-radius:9px}
+.workspace .table-scroll table{white-space:normal;border-collapse:separate;border-spacing:0;font-size:13px}
+.workspace .table-scroll th{font-size:12px;line-height:1.35;font-weight:650;color:#42584d;background:#f0f4ef;vertical-align:middle;padding:10px 12px;text-align:left;overflow-wrap:normal}
+.workspace .table-scroll td,.workspace .table-scroll tbody th{font-size:13px;line-height:1.45;color:#30473e;padding:10px 12px;border-bottom:1px solid #e7ece6;background:#fff;vertical-align:middle}
+.workspace .table-scroll tbody tr:nth-child(even)>*{background:#f8faf7}
+.workspace .table-scroll tbody tr:hover>*{background:#edf4ee}
+.workspace .table-scroll tbody tr:last-child>*{border-bottom:0}
+.workspace .table-scroll td small,.workspace .table-scroll th small{font-size:11px;line-height:1.35;color:#64786b;display:block;margin-top:3px;overflow-wrap:anywhere}
+.workspace .table-scroll td b{font-size:inherit;color:inherit;font-weight:600}
+.workspace .table-scroll td .text-button,.workspace .table-scroll th .text-button{font-size:12px;white-space:normal;text-align:left}
+.workspace .workspace-skill-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}
+.workspace .workspace-skill-filter>span{font-size:12px;color:#607468;font-weight:600}
+.workspace .workspace-skill-options{display:flex;gap:6px;flex-wrap:wrap}
+.workspace .workspace-skill-options button{border:1px solid #dce5dc;border-radius:7px;padding:7px 11px;background:#fff;color:#3b5648;font-size:12px;font-weight:600;min-height:34px}
+.workspace .workspace-skill-options button.active{color:#fff;background:#285648;border-color:#285648}
+.workspace .workspace-score-table{max-height:56vh}
+.workspace .workspace-score-table table{width:100%;min-width:max-content;font-variant-numeric:tabular-nums}
+.workspace .workspace-score-table thead th{position:sticky;z-index:4;text-align:center;white-space:normal;min-width:80px;background:#e8f0e8;border-right:1px solid #dce7dc;box-sizing:border-box}
+.workspace .workspace-score-table thead tr:first-child th{top:0;height:38px;padding:6px 10px;white-space:nowrap}
+.workspace .workspace-score-table thead tr:nth-child(2) th{top:38px;left:auto;padding:7px 9px;z-index:3;background:#f0f4ef}
+.workspace .workspace-score-table thead tr:first-child th:first-child{left:0;top:0;z-index:6;text-align:left;min-width:134px}
+.workspace .workspace-score-table tbody td{padding:7px 8px;text-align:center;white-space:nowrap}
+.workspace .workspace-score-table tbody td:first-child{left:0;position:sticky;z-index:2;text-align:left;min-width:134px;border-right:1px solid #dce7dc;background:#f8faf7}
+.workspace .workspace-score-table tbody tr:nth-child(even) td:first-child{background:#eff4ee}
+.workspace .workspace-score-table input[type=number]{width:70px;min-width:64px;max-width:90px;min-height:36px;padding:6px 8px;text-align:center;font-size:14px;font-weight:600;border:1px solid #dce4dc;border-radius:6px;background:#fff;color:#2b4538}
+.workspace .workspace-score-table input[type=number]:focus,.workspace .workspace-personal-scores input:focus{outline:2px solid #487e69;outline-offset:1px}
+.workspace .workspace-score-table input[type=checkbox]{width:18px;height:18px}
+.workspace .workspace-personal-scores{display:grid;gap:12px;margin:14px 0}
+.workspace .workspace-personal-scores fieldset{min-width:0;border:1px solid #dce5dc;border-radius:9px;background:#fafcf9;padding:12px 14px;margin:0}
+.workspace .workspace-personal-scores legend{font-size:14px;color:#294e3e;font-weight:650;padding:0 6px}
+.workspace .workspace-personal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 14px}
+.workspace .workspace-personal-grid label{min-width:0;display:flex;flex-direction:column;gap:5px;margin:0;color:#42584d;font-size:12px}
+.workspace .workspace-score-value{display:flex;gap:6px;align-items:center;min-width:0}
+.workspace .workspace-score-value input{min-width:0;width:100%;max-width:150px;min-height:38px;font-size:15px;font-weight:600;text-align:center;border:1px solid #dce5dc;border-radius:6px;background:#fff;color:#294e3e}
+.workspace .workspace-score-value small{white-space:nowrap;font-size:11px;color:#66796e}
+@media(max-width:600px){.workspace .workspace-assessment-catalog{padding:12px}.workspace .workspace-event-row{align-items:flex-start;flex-direction:column;gap:7px}.workspace .workspace-assessment-select{grid-template-columns:1fr}.workspace .workspace-personal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace .workspace-score-table tbody td:first-child,.workspace .workspace-score-table thead tr:first-child th:first-child{min-width:100px}.workspace .workspace-score-table thead th{min-width:74px}}
