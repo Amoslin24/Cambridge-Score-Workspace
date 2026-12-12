@@ -1,0 +1,11 @@
+{
+  "name": "cambridge-score-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/data-foundation-regression.mjs && node tests/analysis-absence.mjs && node tests/teacher-workspace.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.2.0"
+  }
+}

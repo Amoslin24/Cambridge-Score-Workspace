@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {comparisonSessions,summarize} from '../assets/analysis-panels-1125.mjs';
+import {comparisonSessions,summarize} from '../assets/analysis-panels-sittings-1125.mjs';
 const row=(studentId,status,v,scheme,session='flyers-exact')=>({studentId,status,v,scheme,session});
 const group=rows=>comparisonSessions(rows,a=>a.session,a=>{assert.notEqual(a.status,'absent');return a.scheme;});
 const a=row('a','recorded',40,'parts'), b=row('b','absent',null,'totals');

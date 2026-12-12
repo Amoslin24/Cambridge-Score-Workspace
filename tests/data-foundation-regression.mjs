@@ -3,7 +3,8 @@ import {createAssessmentFoundation} from "../assets/assessment-foundation-202612
 // Executes the actual shipped score/merge/import functions against synthetic data.
 // No DOM, student data, network, or browser localStorage is used.
 async function runRegression(bundle,createAssessmentFoundation){
- const store=new Map(),locks=[],window={localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},navigator:{locks:{request:async(k,o,fn)=>{locks.push(k);return fn()}}}};
+ let blocked="";
+ const store=new Map(),locks=[],window={localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},navigator:{locks:{request:async(k,o,fn)=>{locks.push(k);return fn(k===blocked?null:{name:k,mode:o.mode})}}}};
  let counter=0;const crypto={randomUUID:()=>`generated-${++counter}`};
  const a=new Function("createAnalysis","createAssessmentFoundation","structuredClone","window","crypto",bundle.replace(/^import[^\n]*\n/gm,"").replace('$D(document);MD(document.getElementById("root"));','')+"\nreturn {assessmentFoundation,Re,workspaceDateMergePlan,workspaceAssessmentKey,workspaceAssessmentIndex,workspaceCommitDateMerge,workspaceResumeIndexed,resumeProfile,resumeFields,ld,_f,ZE,M5,Ei,Ds,workspaceComparableKey,S5,workspaceDraftTouches,Gx,hi,Sr,xA};")(()=>({}),createAssessmentFoundation,x=>JSON.parse(JSON.stringify(x)),window,crypto);
  const students=["a","b","c","d"].map(id=>({id,name:id,grade:"Y4",className:"401",setName:id==="d"?"B1":"A2"}));
@@ -38,6 +39,14 @@ async function runRegression(bundle,createAssessmentFoundation){
  await run("stale data rejected",async()=>{store.clear();store.set("cambridge-local-v1",JSON.stringify({...normal,revision:2}));let error="";try{await a.workspaceCommitDateMerge(normal,merge(normal))}catch(e){error=e.message}check(error.includes("数据已变化"),error)});
  await run("legacy official source metadata date updated",()=>{const e=exam("legacy","2026-12-07","official"),meta={category:"official",sourceSpec:{version:1,type:"official"}},r=row("r1",e,"a",{listening:4},{source:a.Sr(meta.sourceSpec,e.exam,e.date),recordMeta:undefined,template:a.ZE(null,"recorded",meta)});e.source=r.source;const d=make([e],[r]),n=merge(d);check(n.database.attempts[0].recordMeta.category==="official"&&n.database.attempts[0].source.includes(e2.date),"legacy metadata")});
  await run("conflict choices safe",()=>{const old=row("r1",e2,"a",p,{source:"Paper A"}),choices=incoming=>a.xA({incoming:{attempt:incoming,manualStudentId:"a"},candidates:[{student:students[0],canOverwrite:true,existingAttempts:[old]}]});const diff=choices({...old,source:"Paper B"}),same=choices(old);check(diff.find(x=>x.value.action==="overwrite").disabled&&!diff.find(x=>x.value.action==="append").disabled&&same.find(x=>x.value.action==="append").disabled&&!same.find(x=>x.value.action==="overwrite").disabled,"options")});
+ for(const key of ["cambridge-batch-progress:audit","cambridge-local-v1:write"]){
+  await run("busy lock preserves existing data: "+key,async()=>{
+   store.clear();const before=JSON.stringify(normal);store.set("cambridge-local-v1",before);blocked=key;
+   let message="";
+   try {await a.workspaceCommitDateMerge(normal,merge(normal))}catch(error){message=error.message}finally{blocked=""}
+   check(message.includes("正在保存")&&store.get("cambridge-local-v1")===before&&store.size===1,"busy lock");
+  });
+ }
  return results;
 }
 const results=await runRegression(readFileSync(new URL("../assets/workspace-analysis-roster-20261125.js",import.meta.url),"utf8"),createAssessmentFoundation);
