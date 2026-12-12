@@ -397,3 +397,24 @@
     white-space: normal;
   }
 }
+
+.desk-score-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #345b54;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--cp-border);
+}
+.cp-scorecard .desk-overall strong { font-size: 26px }
+.desk-scores .cp-score small {
+  display: block;
+  color: #526963;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.cp-scorecard .desk-scores .cp-score { flex-wrap: wrap; min-height: 48px }
+.desk-shields { display: inline-flex; align-items: center; gap: 3px; }
+.cp-scorecard .desk-shields svg { width: clamp(15px, 1.4vw, 21px); height: auto }
+.cp-scorecard .desk-shields strong { margin-left: 7px; font-size: 17px; white-space: nowrap }

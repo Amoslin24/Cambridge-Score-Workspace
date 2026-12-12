@@ -91,7 +91,7 @@ for (let i = 0; i < 2; i++) {
       ...paper,
       examId: paper.id,
       id: "pet-attempt" + j,
-      scores: { r_p1: j % 6, r_p2: 3 },
+      scores: { r_p1: j % 6, r_p2: 3, r_p3: 3, r_p4: 3, r_p5: 4, r_p6: 3 },
     });
 }
 const db = {
@@ -232,6 +232,11 @@ try {
     find(".cp-student select").selectedOptions[0].textContent,
     "PET",
   );
+  const card = find(".desk-scores");
+  assert.equal(all(".desk-score-title",card).length,1);
+  assert.match(card.textContent,/估算分/);
+  assert.doesNotMatch(card.textContent,/\d+\.\d{2}|≈/);
+  assert.match(card.querySelector("strong").textContent,/^\d{2,3}(?:\.\d)?$/);
   await nav("看班级");
   assert.match(find(".desk-summary").textContent, /当前统计 3 人/);
   await nav("看学生");

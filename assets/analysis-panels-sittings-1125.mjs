@@ -250,6 +250,35 @@ export function createAnalysis(React, d) {
    window.addEventListener('afterprint',()=>page.remove(),{once:true});
    window.print();
  }
+ function shieldMeter(value){
+   return h('span',{className:'desk-shields','aria-label':value+' / 5 盾牌',role:'img'},
+     ...Array.from({length:5},(_,i)=>h('svg',{key:i,viewBox:'0 0 20 23','aria-hidden':true},
+       h('path',{d:'M10 1.4 18.4 4v6.3c0 5.3-3.7 9.2-8.4 11.3C5.3 19.5 1.6 15.6 1.6 10.3V4Z',
+         fill:i<value?'#207c6e':'#f2f5f4',stroke:i<value?'#176659':'#b6c8c3',strokeWidth:1.3}))),
+     h('strong',null,value+' / 5'));
+ }
+ function scoreSummary(row,scored){
+   if(row.status==='absent')return h('div',{className:'cp-summary'},'本场缺考');
+   const young=yle(row.exam),official=row.kind==='official',skills=scored?.skills||[];
+   const title=young
+     ?official?'正式成绩 · 盾牌':skills.some(s=>truth(s.estimatedShields))?'原始分与估算盾牌':'原始分'
+     :skills.some(s=>truth(s.scale))?(official?'正式成绩':'估算分')+' · Cambridge English Scale':'原始分';
+   return h('div',{className:'cp-summary desk-scores'},
+     h('div',{className:'desk-score-title'},title),
+     !young&&truth(scored?.overall)&&h('div',{className:'cp-score desk-overall'},
+       h('span',null,'综合分'),h('strong',null,fmt(scored.overall))),
+     ...skills.map(s=>{
+       const shields=official?s.shields:s.estimatedShields;
+       const raw=truth(s.raw)&&s.max>0?fmt(s.raw)+' / '+fmt(s.max):'';
+       const meter=young&&truth(shields);
+       const scale=!young&&truth(s.scale);
+       return h('div',{className:'cp-score',key:s.id},
+         h('span',null,areas[s.id]||s.label,
+           meter&&raw&&h('small',null,raw)),
+         meter?shieldMeter(shields):h('strong',null,
+           scale?fmt(s.scale):raw?(young||skills.some(v=>truth(v.scale))?'原始分 ':'')+raw:'—'));
+     }));
+ }
  function Student({initialRow,student,attempts,allAttempts,students,Radar,Trend,onDetail}){
    const sorted=[...attempts].sort(attemptOrder);
    const [key,setKey]=React.useState(initialRow?.id||''), [lvl,setLevel]=React.useState(initialRow?.exam||''), [area,setArea]=React.useState(''), [threshold,setThreshold]=React.useState(60);
@@ -277,10 +306,7 @@ export function createAnalysis(React, d) {
      h('header',{className:'cp-head'},h('h3',null,'学生数据分析'),
        h('button',{className:'secondary',type:'button',onClick:()=>printReport(student,row,progress,curriculum)},'打印家长报告 / PDF')),
      h('div',{className:'cp-controls'},filter,options(distinguish(sittings.map(a=>[a.id,a]),detailLabel),row.id,v=>{setKey(v);setSelected([]);},'考试场次')),
-     h('div',{className:'cp-scorecard'},h('div',{className:'cp-summary'},row.status==='absent'?h('p',null,'本场缺考'):h(React.Fragment,null,
-       !yle(row.exam)&&truth(scored?.overall)&&h('div',{className:'cp-score'},h('span',null,(row.kind==='official'?'正式':'估算')+' Overall Scale'),h('strong',null,scored.overall)),
-       ...((scored?.skills||[]).map(s=>{const value=yle(row.exam)?s.shields??s.estimatedShields:s.scale;const unit=yle(row.exam)?' 盾牌':' Scale';return h('div',{key:s.id,className:'cp-score'},h('span',null,areas[s.id]||s.label),h('strong',null,truth(value)?(row.kind==='official'?'':'≈ ')+value+unit:truth(s.raw)?s.raw+' / '+s.max:'—'));}))
-     )),
+     h('div',{className:'cp-scorecard'},scoreSummary(row,scored),
      h(Radar,{attempts:[row],hidePicker:true})),
      curriculum.length>0?h('div',{className:'cp-block'},h('header',{className:'cp-head'},h('h4',null,'本场分项'),line(threshold,setThreshold)),
        h('div',{className:'cp-tabs','aria-label':'个人科目'},curriculum.map(x=>pill(x.label,x.id===section.id,()=>setArea(x.id)))),
