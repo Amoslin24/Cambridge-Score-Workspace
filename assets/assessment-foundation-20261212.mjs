@@ -59,7 +59,8 @@ export function createAssessmentFoundation({category, signature, formatSource, g
     if(selected)return selected.e.id;
     const matching=candidates.filter(x=>x.rows.every(r=>provenanceKey(r)===provenanceKey(a)));
     const sameSet=matching.filter(x=>x.rows.some(r=>r.setAtExam&&r.setAtExam===a.setAtExam));
-    const eligible=sameSet.length?sameSet:matching;
+    // Without a known paper, do not automatically infer that another SET sat the same test.
+    const eligible=sameSet.length?sameSet:paperKey(a)||a.kind==="official"?matching:matching.filter(x=>x.rows.every(r=>!r.setAtExam&&!a.setAtExam));
     if(eligible.length===1)return eligible[0].e.id;
     if(!eligible.length)return null;
     if(absent(a)&&new Set(eligible.flatMap(x=>x.rows.filter(r=>!absent(r)).map(shapeKey))).size>1)return null;
