@@ -130,24 +130,27 @@ function WorkspaceTableHead({fields,first="学生",absence=false}){const h=C.cre
 
 
 const workspaceMergeBackupKey=id=>"cambridge-assessment-merge-backup-v1:"+id;
-function workspaceDateMergePlan(db,assessmentId,selectedSet,newDate,newId=()=>crypto.randomUUID()){
+function workspaceDateMergePlan(db,assessmentId,selectedSet,newDate,newId=()=>crypto.randomUUID(),newCategory){
  const base=Re(db),next=Re(db),setOf=a=>a.setAtExam||"未记录";
  if(!/^\d{4}-\d{2}-\d{2}$/.test(newDate)||!Number.isFinite(Date.parse(newDate+"T00:00:00Z"))||new Date(newDate+"T00:00:00Z").toISOString().slice(0,10)!==newDate)throw Error("请选择有效考试日期。");
  const all=base.attempts.filter(a=>workspaceAssessmentKey(a)===assessmentId),sets=[...new Set(all.map(setOf))],set=selectedSet||(sets.length===1?sets[0]:"");
  if(!set)throw Error("请先选择要修改的教学 SET。");
  const source=all.filter(a=>setOf(a)===set),anchor=source[0];
  if(!anchor)throw Error("请选择有效考试。");
- const sameDate=anchor.date===newDate,sourceRecordIds=new Set(source.map(a=>a.examId));if(sameDate&&sourceRecordIds.size<2)throw Error("本场考试已经是一条记录，无需整理。");
- const targetKey=workspaceAssessmentKey({...anchor,date:newDate}),target=sameDate?[]:base.attempts.filter(a=>workspaceAssessmentKey(a)===targetKey&&setOf(a)===set);
+ const oldCategory=workspaceRecordMeta(anchor).category||"", category=newCategory===undefined?oldCategory:newCategory;
+ if(category!==oldCategory&&(anchor.kind!=="practice"||!["baseline","midterm","final","mock"].includes(category)))throw Error("不能更改正式考试或课堂练习的计分类型。");
+ const updateMeta=a=>{const meta={...workspaceRecordMeta(a)};if(category!==oldCategory){meta.category=category;if(meta.examLabel===EA[oldCategory])meta.examLabel=EA[category]}return meta};
+ const sameDate=anchor.date===newDate&&category===oldCategory,sourceRecordIds=new Set(source.map(a=>a.examId));if(sameDate&&sourceRecordIds.size<2)throw Error("本场考试已经是一条记录，无需整理。");
+ const targetKey=workspaceAssessmentKey({...anchor,date:newDate,recordMeta:updateMeta(anchor)}),target=sameDate?[]:base.attempts.filter(a=>workspaceAssessmentKey(a)===targetKey&&setOf(a)===set);
  const moved=new Set(source.map(a=>a.id)),participants=new Set([...source,...target].map(a=>a.id)),examIds=new Set([...source,...target].map(a=>a.examId)),sourceIds=new Set(source.map(a=>a.examId));
  const byExam=new Map(base.exams.map(e=>[e.id,e]));
  const sourceRowsByExam=new Map();for(const a of source){if(!sourceRowsByExam.has(a.examId))sourceRowsByExam.set(a.examId,[]);sourceRowsByExam.get(a.examId).push(a)}
  const otherRows=id=>base.attempts.some(a=>a.examId===id&&!participants.has(a.id));
  if([...examIds].some(id=>!byExam.has(id)||byExam.get(id).partEvidence?.length))throw Error("相关考试含课堂证据，请先核对关联记录，未修改数据。");
- const changedRow=a=>{const t=Bi(a.template);if(t.malformed||t.recordMeta&&a.recordMeta&&!Gv(t.recordMeta,a.recordMeta))throw Error("原记录的模板信息异常或分类不一致，请先核对。");const meta=workspaceRecordMeta(a);return {...a,...Object.keys(meta).length?{recordMeta:meta}:{},date:newDate,source:meta.sourceSpec?Sr(meta.sourceSpec,a.exam,newDate):a.source}};
+ const changedRow=a=>{const t=Bi(a.template);if(t.malformed||t.recordMeta&&a.recordMeta&&!Gv(t.recordMeta,a.recordMeta))throw Error("原记录的模板信息异常或分类不一致，请先核对。");const meta=updateMeta(a);return {...a,...Object.keys(meta).length?{recordMeta:meta,template:ZE(a.template,a.status||t.status||"recorded",meta)}:{},date:newDate,source:meta.sourceSpec?Sr(meta.sourceSpec,a.exam,newDate):a.source}};
  const sourceCount=new Set(source.map(a=>a.studentId)).size,needsMerge=target.length>0||sameDate||sourceCount<source.length;
- const summary={sourceCount,targetCount:new Set(target.map(a=>a.studentId)).size,afterCount:new Set([...source,...target].map(a=>a.studentId)).size,sourceDate:anchor.date,newDate,set,exam:anchor.exam,type:N5(anchor),sourceKey:assessmentId,targetKey,sameDate,merge:needsMerge,duplicates:0,affectedExamIds:[...examIds],affectedAttemptIds:[...participants],baseFingerprint:JSON.stringify(base)};
- for(const a of [...source,...target]){const corrected={...a,date:newDate};if(base.attempts.some(b=>!participants.has(b.id)&&b.studentId===a.studentId&&workspaceSameAssessment(b,corrected)&&!assessmentFoundation.paperConflict(b,corrected)))throw Error("目标考试已有该学生的其他 SET 或历史记录，请先核对，不能制造重复成绩。")}
+ const summary={sourceCount,targetCount:new Set(target.map(a=>a.studentId)).size,afterCount:new Set([...source,...target].map(a=>a.studentId)).size,sourceDate:anchor.date,newDate,set,exam:anchor.exam,type:N5(anchor),newType:N5({...anchor,recordMeta:updateMeta(anchor)}),sourceKey:assessmentId,targetKey,sameDate,merge:needsMerge,duplicates:0,affectedExamIds:[...examIds],affectedAttemptIds:[...participants],baseFingerprint:JSON.stringify(base)};
+ for(const a of [...source,...target]){const corrected={...a,date:newDate,recordMeta:updateMeta(a)};if(base.attempts.some(b=>!participants.has(b.id)&&b.studentId===a.studentId&&workspaceSameAssessment(b,corrected)&&!assessmentFoundation.paperConflict(b,corrected)))throw Error("目标考试已有该学生的其他 SET 或历史记录，请先核对，不能制造重复成绩。")}
  // A date correction without a destination preserves the original paper and scoring groups.
  if(!needsMerge){
   for(const [id,rows] of sourceRowsByExam){
@@ -201,34 +204,37 @@ function workspaceDraftTouches(draft,plan){
  return [plan.sourceKey,plan.targetKey].includes(key)&&(!set||set===plan.set);
 }
 async function workspaceCommitDateMerge(base,plan){
- const execute=()=>sg(()=>{const store=window.localStorage,current=mj(store);if(!Gv(current,base)||plan.baseFingerprint!==JSON.stringify(Re(base)))throw Error("数据已变化，请刷新后重新预览。");
+ const execute=()=>{const write=()=>{const store=window.localStorage,current=mj(store);if(!Gv(current,base)||plan.baseFingerprint!==JSON.stringify(Re(base)))throw Error("数据已变化，请刷新后重新预览。");
  if(workspaceDraftTouches(P5(store,base.workspaceId).draft,plan))throw Error("本场考试还有未结束的整班录入，请先保存并结束该录入。");
  assessmentFoundation.assertTransition(base,plan.database);
  const key=workspaceMergeBackupKey(base.workspaceId),backup=JSON.stringify(t2(base,"backup"));
  store.setItem(key,backup);if(store.getItem(key)!==backup)throw Error("无法保存整理前备份，未修改数据。");
- return Gx(base,hi(base,plan.database,"assessment-date-merge"),{storage:store,confirmedRemoval:true})});
+ return Gx(base,hi(base,plan.database,"assessment-date-merge"),{storage:store,confirmedRemoval:true})};return window.navigator?.locks?.request?window.navigator.locks.request("cambridge-local-v1:write",{mode:"exclusive",ifAvailable:true},lock=>{if(!lock)throw Error("其他页面正在保存，请稍后重试。");return write()}):write()};
  // Match the batch-entry lock order to avoid deadlocks and draft races.
- return window.navigator?.locks?.request?window.navigator.locks.request("cambridge-batch-progress:"+base.workspaceId,{mode:"exclusive"},execute):execute();
+ return window.navigator?.locks?.request?window.navigator.locks.request("cambridge-batch-progress:"+base.workspaceId,{mode:"exclusive",ifAvailable:true},lock=>{if(!lock)throw Error("整班录入正在保存，请结束录入后重试。");return execute()}):execute();
 }
 function WorkspaceDateEditor({database,selection,initialSet,onClose,onSave}){
  const h=C.createElement,rows=database.attempts.filter(a=>workspaceAssessmentKey(a)===selection),sets=[...new Set(rows.map(a=>a.setAtExam||"未记录"))],first=rows[0];
  const [set,setSet]=C.useState(initialSet|| (sets.length===1?sets[0]:"")),[date,setDate]=C.useState(first?.date||""),[plan,setPlan]=C.useState(null),[msg,setMsg]=C.useState(""),[busy,setBusy]=C.useState(false);
+ const [category,setCategory]=C.useState(workspaceRecordMeta(first||{}).category||"");
+ const oldCategory=workspaceRecordMeta(first||{}).category||"";
  const base=C.useRef(null);
- const matches=first?database.attempts.filter(a=>workspaceAssessmentKey(a)===workspaceAssessmentKey({...first,date})&&(a.setAtExam||"未记录")===set):[];
- const targetCount=new Set(matches.map(a=>a.studentId)).size,sameDate=date===first?.date,canClean=new Set(rows.filter(a=>(a.setAtExam||"未记录")===set).map(a=>a.examId)).size>1;
+ const matches=first?database.attempts.filter(a=>workspaceAssessmentKey(a)===workspaceAssessmentKey({...first,date,recordMeta:{...workspaceRecordMeta(first),category}})&&(a.setAtExam||"未记录")===set):[];
+ const targetCount=new Set(matches.map(a=>a.studentId)).size,sameDate=date===first?.date&&category===oldCategory,canClean=new Set(rows.filter(a=>(a.setAtExam||"未记录")===set).map(a=>a.examId)).size>1;
  function reset(){setPlan(null);base.current=null;setMsg("")}
- function preview(){try{const p=workspaceDateMergePlan(database,selection,set,date);setPlan(p);base.current=JSON.stringify(database);setMsg("")}catch(e){setPlan(null);setMsg(e.message)}}
+ function preview(){try{const p=workspaceDateMergePlan(database,selection,set,date,undefined,category);setPlan(p);base.current=JSON.stringify(database);setMsg("")}catch(e){setPlan(null);setMsg(e.message)}}
  async function save(){if(!plan||busy)return;if(JSON.stringify(database)!==base.current){reset();setMsg("数据已变化，请重新预览。");return}setBusy(true);try{await onSave(plan);onClose(plan)}catch(e){setMsg(e.message);setPlan(null)}finally{setBusy(false)}}
- return h("div",{className:"modal-backdrop"},h("section",{className:"modal narrow",role:"dialog","aria-modal":true,"aria-label":"修改考试日期"},
- h("div",{className:"section-title"},h("h2",null,"修改日期 / 整理考试"),h("button",{type:"button",className:"close",disabled:busy,onClick:()=>onClose(),"aria-label":"关闭"},"×")),
+ return h("div",{className:"modal-backdrop"},h("section",{className:"modal narrow",role:"dialog","aria-modal":true,"aria-label":"编辑考试信息"},
+ h("div",{className:"section-title"},h("h2",null,"编辑考试信息"),h("button",{type:"button",className:"close",disabled:busy,onClick:()=>onClose(),"aria-label":"关闭"},"×")),
  first&&h("p",null,[first.date,N5(first),z0(first.exam)].join(" · ")),
  h("label",null,"教学 SET",h("select",{value:set,disabled:busy,onChange:e=>{setSet(e.target.value);reset()}},h("option",{value:""},"请选择 SET"),...sets.map(x=>h("option",{key:x,value:x},x)))),
  h("label",null,"新考试日期",h("input",{type:"date",value:date,disabled:busy,onChange:e=>{setDate(e.target.value);reset()}})),
+ first?.kind==="practice"&&h("label",null,"考试类型",h("select",{value:category,disabled:busy,onChange:e=>{setCategory(e.target.value);reset()}},!oldCategory&&h("option",{value:""},"未分类"),...["baseline","midterm","final","mock"].map(x=>h("option",{key:x,value:x},EA[x])))),
  set&&sameDate&&canClean&&h("p",{className:"form-note"},"本日有多条考试记录。确认同一试卷后，可以直接整理为一条，不必修改日期。"),
  set&&!sameDate&&targetCount>0&&h("p",{className:"form-note"},"该 SET 在新日期已有同级、同类型考试（"+targetCount+" 人）。确认后可合并到该场考试。"),
- plan&&h("div",{className:"exam-source-preview"},h("strong",null,plan.merge?"合并预览":"日期修改预览"),h("p",null,plan.sourceDate+" → "+plan.newDate),h("p",null,plan.sameDate?"同日记录整理后： "+plan.afterCount+" 人":plan.merge?"原场 "+plan.sourceCount+" 人 + 目标场 "+plan.targetCount+" 人 → "+plan.afterCount+" 人":"影响 "+plan.sourceCount+" 位学生"),plan.duplicates>0&&h("p",null,"已核对 "+plan.duplicates+" 条重复成绩，可无冲突地合为一条。"),h("p",null,"原始分数、缺考状态和历史 SET 保留；保存前自动建立完整备份。"),plan.merge&&h("p",null,"请确认这两条记录属于同一次考试。")),
+ plan&&h("div",{className:"exam-source-preview"},h("strong",null,plan.merge?"合并预览":"修改预览"),h("p",null,plan.sourceDate+" · "+plan.type+" → "+plan.newDate+" · "+plan.newType),h("p",null,plan.sameDate?"同日记录整理后： "+plan.afterCount+" 人":plan.merge?"原场 "+plan.sourceCount+" 人 + 目标场 "+plan.targetCount+" 人 → "+plan.afterCount+" 人":"影响 "+plan.sourceCount+" 位学生"),plan.duplicates>0&&h("p",null,"已核对 "+plan.duplicates+" 条重复成绩，可无冲突地合为一条。"),h("p",null,"原始分数、缺考状态和历史 SET 保留；保存前自动建立完整备份。"),plan.merge&&h("p",null,"请确认这两条记录属于同一次考试。")),
  msg&&h("p",{className:"error",role:"alert"},msg),
- h("div",{className:"modal-actions"},h("button",{type:"button",className:"secondary",disabled:busy,onClick:()=>onClose()},"取消"),h("button",{type:"button",className:"secondary",disabled:busy||!set||!date||sameDate&&!canClean,onClick:preview},sameDate&&canClean?"预览整理":"预览"),plan&&h("button",{type:"button",className:"primary",disabled:busy,onClick:save},busy?"保存中…":plan.sameDate?"确认整理同日考试":plan.merge?"确认修改并合并":"确认修改日期"))))
+ h("div",{className:"modal-actions"},h("button",{type:"button",className:"secondary",disabled:busy,onClick:()=>onClose()},"取消"),h("button",{type:"button",className:"secondary",disabled:busy||!set||!date||sameDate&&!canClean,onClick:preview},sameDate&&canClean?"预览整理":"预览"),plan&&h("button",{type:"button",className:"primary",disabled:busy,onClick:save},busy?"保存中…":plan.sameDate?"确认整理同日考试":plan.merge?"确认修改并合并":"保存修改"))))
 }
 
 function WorkspaceResumeSession({database,disabled,open,onOpen,onClose,onSave,onDateSave,studentId=null,initialExamId="",initialAttemptId=""}){
@@ -255,10 +261,10 @@ function WorkspaceResumeSession({database,disabled,open,onOpen,onClose,onSave,on
  const recordLabel=(id,i)=>{const list=allRows.filter(a=>a.examId===id),source=database.exams.find(e=>e.id===id)?.source||"";return [list.length+" 人",[...new Set(list.map(setOf))].join(" / "),source||"记录 "+(i+1)].join(" · ")};
  const canAdd=s=>!database.attempts.some(a=>workspaceAssessmentKey(a)===session&&a.studentId===s.id)&&!extras.includes(s.id)&&(!setFilter||s.setName===setFilter);
  const profileLabel=a=>a.kind==="official"?(a.scores.__officialA2Combined===1?"成绩单 · 读写合卷":"成绩单"):({parts2024:"按 Part 得分",items2024:"逐题得分",legacyV7:"历史总分",totals:"科目总分"}[Le(a.scores)]||"原始分")+(Nr(a.scores)==="tasks"?" · 写作任务总分":"");
- function openDateEditor(id,fromEntry){if(busy||!id)return;if(dirty){setMessage("请先保存已修改的成绩，再修改考试日期。");return}setDateFromEntry(fromEntry);setDateEdit(id);setMessage("");if(!fromEntry)onOpen()}
- if(dateEdit&&open&&onDateSave)return h(WorkspaceDateEditor,{database,selection:dateEdit,initialSet:setFilter,onSave:onDateSave,onClose:result=>{setDateEdit("");setDateFromEntry(false);if(result){setSetFilter(result.set);setSession(dateFromEntry?result.targetKey:"");setScope("");setGroup("");reset();if(dateFromEntry)setMessage(result.merge?"考试日期已修改，成绩已合并。":"考试日期已保存。")}if(!dateFromEntry){setSession("");setScope("");setGroup("");onClose()}}});
+ function openDateEditor(id,fromEntry){if(busy||!id)return;if(dirty){setMessage("请先保存已修改的成绩，再编辑考试。");return}setDateFromEntry(fromEntry);setDateEdit(id);setMessage("");if(!fromEntry)onOpen()}
+ if(dateEdit&&open&&onDateSave)return h(WorkspaceDateEditor,{database,selection:dateEdit,initialSet:setFilter,onSave:onDateSave,onClose:result=>{setDateEdit("");setDateFromEntry(false);if(result){setSetFilter(result.set);setSession(dateFromEntry?result.targetKey:"");setScope("");setGroup("");reset();if(dateFromEntry)setMessage(result.merge?"考试信息已修改，成绩已合并。":"考试信息已保存。")}if(!dateFromEntry){setSession("");setScope("");setGroup("");onClose()}}});
  const hasMergeBackup=()=>{try{return !!window.localStorage.getItem(workspaceMergeBackupKey(database.workspaceId))}catch{return false}};
- if(!open)return h("section",{className:"card workspace-assessment-catalog"},h("div",{className:"section-title"},h("div",null,h("h2",null,"已保存的考试"),h("p",null,"按 SET 选择考试日期和级别。")),setPicker()),events.length?h("div",{className:"workspace-event-list"},(showAllEvents?events:events.slice(0,6)).map(e=>h("div",{className:"workspace-event-row",key:e.id},h("strong",null,eventLabel(e)),h("div",{className:"workspace-event-levels"},...e.levels.map(g=>h("div",{key:g.id,className:"workspace-event-level-actions",style:{display:"inline-flex",gap:4,alignItems:"center"}},h("button",{type:"button",className:"secondary",disabled,onClick:()=>{choose(g.id);onOpen()}},levelName(g),h("small",null,g.studentCount+" 人")),onDateSave&&h("button",{type:"button",className:"text-button",disabled,title:"修改 "+levelName(g)+" 考试日期",onClick:()=>openDateEditor(g.id,false)},g.examIds.length>1?"修改日期 / 整理":"修改日期"))))))):h("p",{className:"form-note"},setFilter?"该 SET 暂无考试记录。":"暂无已保存的考试。"),events.length>6&&h("button",{type:"button",className:"text-button",disabled,onClick:()=>setShowAllEvents(v=>!v)},showAllEvents?"收起历史考试":"查看全部 "+events.length+" 场考试 →"),hasMergeBackup()&&h("button",{type:"button",className:"text-button",disabled,onClick:()=>Fc("cambridge-before-assessment-merge.json",window.localStorage.getItem(workspaceMergeBackupKey(database.workspaceId)))},"下载最近整理前备份"));
+ if(!open)return h("section",{className:"card workspace-assessment-catalog"},h("div",{className:"section-title"},h("div",null,h("h2",null,"已保存的考试"),h("p",null,"按 SET 选择考试日期和级别。")),setPicker()),events.length?h("div",{className:"workspace-event-list"},(showAllEvents?events:events.slice(0,6)).map(e=>h("div",{className:"workspace-event-row",key:e.id},h("strong",null,eventLabel(e)),h("div",{className:"workspace-event-levels"},...e.levels.map(g=>h("div",{key:g.id,className:"workspace-event-level-actions",style:{display:"inline-flex",gap:4,alignItems:"center"}},h("button",{type:"button",className:"secondary",disabled,onClick:()=>{choose(g.id);onOpen()}},levelName(g),h("small",null,g.studentCount+" 人")),onDateSave&&h("button",{type:"button",className:"text-button",disabled,title:"编辑 "+levelName(g)+" 考试信息",onClick:()=>openDateEditor(g.id,false)},"编辑考试"))))))):h("p",{className:"form-note"},setFilter?"该 SET 暂无考试记录。":"暂无已保存的考试。"),events.length>6&&h("button",{type:"button",className:"text-button",disabled,onClick:()=>setShowAllEvents(v=>!v)},showAllEvents?"收起历史考试":"查看全部 "+events.length+" 场考试 →"),hasMergeBackup()&&h("button",{type:"button",className:"text-button",disabled,onClick:()=>Fc("cambridge-before-assessment-merge.json",window.localStorage.getItem(workspaceMergeBackupKey(database.workspaceId)))},"下载最近整理前备份"));
  const visible=workspaceTableFields(fields,skillChoice).visible;
  const fieldInput=(id,a,f)=>h("input",{type:"number",min:f.min,max:f.max,step:f.step||1,disabled:busy,"aria-label":(students.get(id)?.name||id)+" "+f.skill+" "+workspaceShortField(f),value:edits[id]&&Object.hasOwn(edits[id],f.id)?edits[id][f.id]:a?.scores?.[f.id]??"",placeholder:"—",onChange:e=>{const value=e.target.value===""?"":Number(e.target.value);setEdits(old=>({...old,[id]:{...old[id],[f.id]:value}}))}});
  const row=(id,a)=>h("tr",{key:id},h("td",null,h("b",null,students.get(id)?.name||id),h("small",null,a?setOf(a):"新增 · "+(students.get(id)?.setName||"")),a?.status==="absent"&&h("small",null,"原记录：缺考")),visible.map(f=>h("td",{key:f.id},fieldInput(id,a,f))));
@@ -266,7 +272,7 @@ function WorkspaceResumeSession({database,disabled,open,onOpen,onClose,onSave,on
  return h("div",{className:"modal-backdrop"},h("section",{className:"modal batch-modal",role:"dialog","aria-modal":true,"aria-label":"继续录入原有考试"},
  h("div",{className:"section-title"},h("h2",null,studentId?(students.get(studentId)?.name||"学生")+" · 录入成绩":"继续录入原有考试"),h("button",{className:"close",disabled:busy,onClick:close,"aria-label":"关闭"},"×")),
  h("div",{className:"form-grid workspace-assessment-select"},!studentId&&setPicker(),h("label",null,"切换已有考试",h("select",{"aria-label":"切换已有考试",value:event?.id||"",disabled:busy,onChange:e=>choose(events.find(x=>x.id===e.target.value)?.levels[0].id||"")},h("option",{value:""},"选择考试"),...events.map(e=>h("option",{key:e.id,value:e.id},eventLabel(e))))),h("label",null,"考试级别",h("select",{value:session,disabled:busy||!event,onChange:e=>choose(e.target.value)},h("option",{value:""},"选择级别"),...(event?.levels||[]).map(g=>h("option",{key:g.id,value:g.id},levelLabel(g)))))),
- !studentId&&assessment&&onDateSave&&h("div",{className:"workspace-date-action",style:{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",margin:"8px 0 12px"}},h("button",{type:"button",className:"secondary",disabled:busy,onClick:()=>openDateEditor(session,true)},"修改本场日期"),h("small",{className:"form-note",style:{margin:0}},"修改日期请使用此按钮；上方下拉框仅切换考试。")),
+ !studentId&&assessment&&onDateSave&&h("div",{className:"workspace-date-action",style:{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",margin:"8px 0 12px"}},h("button",{type:"button",className:"secondary",disabled:busy,onClick:()=>openDateEditor(session,true)},"修改本场日期"),h("small",{className:"form-note",style:{margin:0}},"修改日期或类型请使用此按钮；上方下拉框仅切换考试。")),
  assessment&&recordIds.length>1&&h("details",{open:studentConflict||conflicts>0||undefined},h("summary",null,studentConflict||conflicts>0?"有重复成绩，请选择原考试记录":"考试资料（选填）"),h("label",null,"具体考试记录",h("select",{value:scope,disabled:busy,onChange:e=>change(()=>{setScope(e.target.value);setGroup("")})},h("option",{value:""},"全部记录"),...recordIds.map((id,i)=>h("option",{key:id,value:id},recordLabel(id,i)))))),
  !studentConflict&&profiles.length>1&&(!studentAttempt||studentAttempt.status==="absent")&&h("label",null,"录分方式",h("select",{value:ref?keyOf(ref):"",disabled:busy,onChange:e=>change(()=>setGroup(e.target.value))},...profiles.map(([k,a])=>h("option",{key:k,value:k},profileLabel(a)+" · "+active.filter(x=>keyOf(x)===k).length+" 人")))),
  conflicts>0&&!studentId&&h("p",{role:"status",className:"form-note"},"有 "+conflicts+" 位学生存在多条成绩；请选择具体考试记录修改。其他学生可正常录入。"),
