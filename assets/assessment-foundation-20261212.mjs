@@ -62,6 +62,7 @@ export function createAssessmentFoundation({category, signature, formatSource, g
     const eligible=sameSet.length?sameSet:matching;
     if(eligible.length===1)return eligible[0].e.id;
     if(!eligible.length)return null;
+    if(absent(a)&&new Set(eligible.flatMap(x=>x.rows.filter(r=>!absent(r)).map(shapeKey))).size>1)return null;
     const people=eligible.flatMap(x=>x.rows.map(r=>r.studentId));
     if(new Set(people).size!==people.length||(!paperKey(a)&&a.kind!=="official"))return null;
     return eligible.slice().sort((x,y)=>x.e.id.localeCompare(y.e.id))[0].e.id;
