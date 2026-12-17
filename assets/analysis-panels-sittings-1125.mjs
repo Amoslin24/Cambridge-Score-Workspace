@@ -1,3 +1,4 @@
+import {createReports} from './merit-reports.mjs';
 import './analysis-practice-actions-1125.js';
 const truth = Number.isFinite;
 const fmt = v => truth(v) ? (Math.round(v*10)/10).toString() : '—';
@@ -263,7 +264,7 @@ export function createAnalysis(React, d) {
          ...[[student.name,row,row.studentId],...picked].map(([name,a,id],i)=>{const value=parts.length?percent(a,m):metrics(a).find(k=>k.id===m.id)?.value;return h('div',{key:id},bar(name,value,m.end||100,truth(value)?fmt(value)+(m.unit||'%'):'未记录',palette[i%palette.length]));})))))),
     h(Trend,{attempts}));
  }
- function Class({students,attempts,Native,onDetail,metadataAttempts}){
+ function Class({students,attempts,Native,onDetail,metadataAttempts,openHeat}){
    const [mode,setMode]=React.useState('compare'),[group,setGroup]=React.useState('set'),[lvl,setLevel]=React.useState(''),[which,setWhich]=React.useState(''),[area,setArea]=React.useState(''),[selected,setSelected]=React.useState(null),[threshold,setThreshold]=React.useState(60);
    const labels=new Set(students.map(s=>s.id));
    const relevant=mode==='compare'?[...attempts].sort(attemptOrder).filter(a=>labels.has(a.studentId)&&d.defs[a.exam]):[];
@@ -333,7 +334,7 @@ export function createAnalysis(React, d) {
    const recentControl=recentOptions.length?fold('各组最近成绩对比',h('div',{className:'cp-controls'},options([['','请选择'],...recentOptions],same?'':which,v=>{setWhich(v);setArea('');},'选择成绩类型'))):null;
    const selectedStatus=groups.length===0?'请选择至少一个班级或 SET。':groupsWithData.length===0?'所选班级或 SET 暂无可比的 '+d.defs[exam].label+' 成绩。':null;
    return h(React.Fragment,null,
-     h('div',{className:'cp-tabs cp-navigation','aria-label':'班级视图'},pill('本场分析',mode==='compare',()=>setMode('compare')),pill('班级总览',mode==='home',()=>setMode('home'))),
+     h('div',{className:'cp-tabs cp-navigation','aria-label':'班级视图'},pill('本场分析',mode==='compare',()=>setMode('compare')),pill('班级总览',mode==='home',()=>setMode('home')),openHeat&&pill('成绩热力图',false,()=>openHeat(same&&session?{event:selectedEvent,exam,paper:session[0],group:groups.length===1?group[0]+groups[0]:''}:null))),
      h('div',{hidden:mode!=='home'},h(Native,{students,attempts,onDetail})),
      mode==='compare'&&h('section',{className:'cp-panel','aria-label':'班级分析'},
        h('div',{className:'cp-mode','role':'group','aria-label':'按 SET 或按行政班查看'},
@@ -376,5 +377,6 @@ export function createAnalysis(React, d) {
          fold('统计口径',h('p',{className:'cp-muted'},'按考试时归属统计。均分只计已录，缺考不计入分母。筛查线用于安排复查，不是剑桥达标线。'))))));
 
  }
- return {Student,Class};
+ const Reports=createReports(React,{d,layout,grade,percent,areas,fmt,yle,comparisonSessions,detailLabel,examLevels,noKnownSitting});
+ return {Student,Class,Reports};
 }
