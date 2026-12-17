@@ -1,4 +1,4 @@
-import {createReports} from './merit-reports.mjs';
+import {createReports} from './merit-reports.mjs?v=20261217-academic';
 import './analysis-practice-actions-1125.js';
 const truth = Number.isFinite;
 const fmt = v => truth(v) ? (Math.round(v*10)/10).toString() : '—';

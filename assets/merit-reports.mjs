@@ -12,51 +12,62 @@ export function colour(value,min,max){
 }
 export function createReports(React,{d,layout,grade,percent,areas,fmt,yle,comparisonSessions,detailLabel,examLevels,noKnownSitting}){
  const {createElement:h,useState,useMemo}=React;
- const div=(className,...children)=>{
-   if(className!=='mr-scorehead')return h('div',{className},...children);
-   const cells=children.filter(x=>x!==false&&x!=null);
-   return h('div',{className,style:{gridTemplateColumns:'1.45fr repeat('+(cells.length-1)+',1fr)'}},...cells.map(x=>h('span',null,x)));
- };
+ const div=(className,...children)=>h('div',{className},...children);
  const button=(text,click,props={})=>h('button',{type:'button',onClick:click,...props},text);
  const choose=(label,items,v,set)=>h('label',{className:'mr-field'},label,h('select',{value:v,onChange:e=>set(e.target.value)},items.map(([id,name])=>h('option',{key:id,value:id},name))));
  const meta=a=>[a.setAtExam,a.classAtExam].filter(Boolean).join(' · ')||'—';
  const title=(a,en)=>en?detailLabel(a).replace(/起点测评|期中考试|期末考试|模拟考试|正式考试|课堂练习|练习|日期未填/g,k=>eventsEN[k]):detailLabel(a);
  const skillValue=(a,s)=>a.kind==='official'?(yle(a.exam)?s.shields:s.scale):s.percent;
- function Sheet({item,en,note}){
+ function Sheet({item,en,note,school}){
    const {a,s,g}=item, t=(cn,eng)=>en?eng:cn;
-   const official=a.kind==='official',young=yle(a.exam),absent=a.status==='absent';
-   const unit=young?t('盾牌','Shields'):'Scale';
+   const official=a.kind==='official', practice=a.kind==='practice',young=yle(a.exam),absent=a.status==='absent';
+   const unit=young?t('盾牌数','Shields'):t('量表分','Scale score');
    const skills=g?.skills||[], total=young?(skills.length===3&&skills.every(x=>finite(x.shields))?skills.reduce((sum,x)=>sum+x.shields,0)+' / 15':null):g?.overall;
    const sections=!absent&&g?layout(a).map(x=>({...x,points:x.parts.map(m=>[m.part,percent(a,m)])})).filter(x=>x.points.some(([,n])=>finite(n))):[];
-   return h('article',{className:'mr-sheet',lang:en?'en':'zh-CN'},
-     div('mr-kicker','CAMBRIDGE PROGRESS',h('span',null,t('个人成绩报告','Student report'))),
-     div('mr-top',div('',h('h2',null,s.name),h('p',null,meta(a))),
-       finite(total)||typeof total==='string'?div('mr-total',h('small',null,official?unit:t('预估 Scale','Estimated Scale')),h('strong',null,total)):null),
-     div('mr-sub',h('strong',null,d.defs[a.exam].label),title(a,en)),
-     absent||!g?h('p',{role:'status'},absent?t('本场缺考','Absent'):t('暂时无法计算，请核对原始记录。','Please check the source record.')):
-     h(React.Fragment,null,
-       div('mr-scorehead',t('科目','Skill'),official?unit:t('原始分','Raw score'),!official&&t('得分率','Score'),!official&&a.kind==='practice'?t('预估 ','Est. ')+unit:null),
-       skills.map(skill=>{
-         const n=skillValue(a,skill),raw=finite(skill.raw)&&skill.max>0?fmt(skill.raw)+' / '+skill.max:'—';
-         const estimate=young?skill.estimatedShields:skill.scale;
-         const lo=official?d.ranges[a.exam].min:0,hi=official?d.ranges[a.exam].max:100;
-         return h('section',{key:skill.id,className:'mr-skill'},
-           div('mr-scorehead',h('b',null,(en?english:areas)[skill.id]||skill.label),
-             official?fmt(n)+(young&&finite(n)?' / 5':''):raw,
-             !official&&(finite(n)?fmt(n)+'%':'—'),
-             !official&&a.kind==='practice'?(finite(estimate)?'≈ '+fmt(estimate)+(young?' / 5':''):'—'):null),
-           finite(n)&&(young&&official?h('div',{className:'mr-shields','aria-hidden':true},[1,2,3,4,5].map(i=>h('i',{key:i,className:i<=n?'filled':''}))):
-             div('mr-meter',h('i',{style:{width:Math.min(100,Math.max(0,(n-lo)/(hi-lo)*100))+'%'}}))));
-       }),
-       official&&!young&&h('small',null,'Scale  '+d.ranges[a.exam].min+' – '+d.ranges[a.exam].max),
-       sections.map(x=>h('section',{className:'mr-parts',key:x.id},h('b',null,(en?english:areas)[x.id]),x.points.map(([i,n])=>h('span',{key:i},'P'+i+' ',h('strong',null,finite(n)?fmt(n)+'%':'—'))))),
-       h('p',{className:'mr-note'},t('— 表示未录入或无法换算。','— Missing or unavailable.')+(a.kind==='practice'?t(' ≈ 为校内估算。',' ≈ School estimate.'):''))
-     ),
-     note&&h('section',{className:'mr-comment'},h('b',null,t('教师评语','Teacher comments')),h('p',null,note)),
-     h('footer',null,t('校内教学报告，仅供学习参考。','For school use. This is not an official Cambridge certificate.'))
+   const name=x=>(en?english:areas)[x.id]||x.label;
+   const level={A2:'A2 Key (KET)',B1:'B1 Preliminary (PET)',B2:'B2 First (FCE)',Flyers:'A2 Flyers',Movers:'A1 Movers',Starters:'Pre A1 Starters'}[a.exam]||d.defs[a.exam].label;
+   const fields=[
+     [t('学生姓名','Student name'),s.name],[t('学号','Student ID'),s.externalStudentId],
+     [t('行政班','Class'),a.classAtExam],[t('教学组','Teaching set'),a.setAtExam],
+     [t('考试类型','Assessment'),title(a,en).split(' · ').at(-1)],[t('考试日期','Test date'),a.date]
+   ];
+   const column=text=>h('th',{scope:'col',key:text},text);
+   const headings=official?[t('科目','Skill'),unit]:[t('科目','Skill'),t('原始分 / 满分','Score / Max.'),t('得分率','Percentage'),...(practice?[young?t('预估盾牌数','Est. shields'):t('预估量表分','Est. scale score')]:[])];
+   const caption=(n,label)=>h('h3',null,h('span',{'aria-hidden':true},n),label);
+   function scoreRow(skill){
+     const n=skillValue(a,skill);
+     const raw=finite(skill.raw)&&skill.max>0?fmt(skill.raw)+' / '+skill.max:'—';
+     const estimate=young?skill.estimatedShields:skill.scale;
+     const shields=young&&finite(n)&&official?h('span',{className:'mr-shields','aria-hidden':true},[1,2,3,4,5].map(i=>h('i',{key:i,className:i<=n?'filled':''}))):null;
+     return h('tr',{key:skill.id},h('th',{scope:'row'},name(skill)),
+       official?h('td',null,shields,fmt(n)+(young&&finite(n)?' / 5':'')):h('td',null,raw),
+       !official&&h('td',null,finite(n)?fmt(n)+'%':'—'),
+       practice&&h('td',null,finite(estimate)?'≈ '+fmt(estimate)+(young?' / 5':''):'—'));
+   }
+   const showTotal=finite(total)||typeof total==='string';
+   const parts=sections.map(x=>h('table',{key:x.id,className:'mr-breakdown','aria-label':name(x)},
+     h('thead',null,h('tr',null,column(name(x)),...x.points.map(([i])=>column('P'+i)))),
+     h('tbody',null,h('tr',null,h('th',{scope:'row'},t('得分率','Score')), ...x.points.map(([i,n])=>h('td',{key:i},finite(n)?fmt(n)+'%':'—'))))));
+   return h('article',{className:'mr-sheet',lang:en?'en':'zh-CN','aria-label':t('英语学业成绩报告','English Language Assessment Report')},
+     div('mr-mast',h('strong',null,school.trim()||'CAMBRIDGE PROGRESS'),h('span',null,t('校内保密','Confidential'))),
+     div('mr-heading',h('h2',null,t('英语学业成绩报告','English Language Assessment Report')),h('strong',null,level)),
+     h('dl',{className:'mr-identity'},fields.map(([label,v])=>h('div',{key:label},h('dt',null,label),h('dd',null,v||'—')))),
+     h('section',{className:'mr-results'},caption('I',t('各科成绩','Results by skill')),
+       absent||!g?h('p',{role:'status'},absent?t('本场缺考','Absent'):t('成绩暂无法计算，请核对原始记录。','Please check the source record.')):
+       h(React.Fragment,null,
+         h('table',{className:'mr-grades','aria-label':t('各科成绩','Results by skill')},
+           h('thead',null,h('tr',null,...headings.map(column))),h('tbody',null,skills.map(scoreRow)),
+           showTotal&&h('tfoot',null,h('tr',{className:'mr-total'},h('th',{scope:'row',colSpan:headings.length-1},young?t('盾牌总数','Total shields'):official?t('综合量表分','Overall scale score'):t('预估综合量表分','Estimated overall scale score')),h('td',null,practice?'≈ ':'',total)))),
+         h('p',{className:'mr-note'},t('“—”表示未记录或无法换算。','A dash indicates a missing or unavailable result. '),
+           practice&&t('“≈”表示依据练习成绩作出的校内估算，仅供教学参考。','Estimated results (≈) are for instructional use only.'),
+           !young&&(official||practice)&&t('量表分采用 Cambridge English Scale。',' Scores use the Cambridge English Scale.')))),
+     parts.length>0&&h('section',{className:'mr-detail'},caption('II',t('试卷分项表现','Results by test part')),...parts),
+     !absent&&g&&h('section',{className:'mr-comment'},caption(parts.length?'III':'II',t('教师评语','Teacher comments')),note?.trim()?h('p',null,note.trim()):div('mr-ruled',h('i'),h('i'))),
+     div('mr-signature',h('span',null,t('教师签名','Teacher signature')),h('span',null,t('日期','Date'))),
+     div('mr-foot',t('本报告由学校根据所录成绩编制，不作为剑桥官方成绩证明。','School assessment record. This report is not an official Cambridge statement of results.'))
    );
  }
- function Explorer({rows,mode,setMode,onDetail,en,setEn}){
+ function Explorer({rows,mode,setMode,onDetail,en,setEn,school,setSchool}){
    const [query,search]=useState(''),[picked,pick]=useState(''),[area,selectArea]=useState(''),[weak,filter]=useState(''),[cut,setCut]=useState(60),[notes,setNotes]=useState({});
    const sample=(rows.find(x=>x.g)||rows[0]).a, official=sample.kind==='official',young=yle(sample.exam);
    const sections=layout(sample), section=sections.find(x=>x.id===area);
@@ -91,13 +102,14 @@ export function createReports(React,{d,layout,grade,percent,areas,fmt,yle,compar
            cols.map(c=>{const n=c.get(x);return h('td',{key:c.id,style:colour(n,range.min,range.max)},finite(n)?fmt(n)+(official?'':'%'):'—')}))))))):
     div('mr-split',
       div('mr-roster',...shown.map(x=>button(div('',h('strong',null,x.s.name),h('small',null,[meta(x.a),x.s.externalStudentId,x.a.status==='absent'?'缺考':''].filter(Boolean).join(' · '))),()=>pick(x.a.id),{key:x.a.id,'aria-pressed':item===x}))),
-      div('mr-preview',h(Sheet,{item,en,note:notes[item.a.id]}),
+      div('mr-preview',h(Sheet,{item,en,school,note:notes[item.a.id]}),
         div('mr-actions',button('查看成绩明细',()=>onDetail(item.a)),button('上一位',()=>pick(shown[shown.indexOf(item)-1].a.id),{disabled:item===shown[0]}),button('下一位',()=>pick(shown[shown.indexOf(item)+1].a.id),{disabled:item===shown.at(-1)})),
+        h('label',{className:'mr-field mr-school'},'学校抬头（可选，本次报告页内通用）',h('input',{type:'text',maxLength:80,placeholder:'输入学校名称',value:school,onChange:e=>setSchool(e.target.value)})),
         h('label',{className:'mr-field'},'教师评语（可选，仅本次预览，更换考试、分组或离开页面会清空）',h('textarea',{rows:2,maxLength:400,value:notes[item.a.id]||'',onChange:e=>setNotes({...notes,[item.a.id]:e.target.value})}))))
    );
  }
  return function Reports({students,attempts,mode,setMode,onDetail,initial}){
-   const [event,setEvent]=useState(initial?.event||''),[exam,setExam]=useState(initial?.exam||''),[paper,setPaper]=useState(initial?.paper||''),[group,setGroup]=useState(initial?.group||''),[en,setEn]=useState(false);
+   const [event,setEvent]=useState(initial?.event||''),[exam,setExam]=useState(initial?.exam||''),[paper,setPaper]=useState(initial?.paper||''),[group,setGroup]=useState(initial?.group||''),[en,setEn]=useState(false),[school,setSchool]=useState('');
    const roster=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
    const events=useMemo(()=>{
      const map=new Map();
@@ -138,6 +150,6 @@ export function createReports(React,{d,layout,grade,percent,areas,fmt,yle,compar
         choose('考试时 SET / 行政班',[['','全部'],...groups.map(g=>[g,(g[0]==='s'?'SET ':'行政班 ')+(g.slice(1)||'未记录')])],scope,setGroup)),
        unassigned.has(id)&&h('p',{role:'status'},'有 '+unassigned.get(id)+' 人缺考，无法确认试卷，未列入本表。'),
        duplicate&&h('p',{role:'status'},'同一学生有多条成绩，已分别列出，请在成绩明细核对。'),
-       h(Explorer,{key:JSON.stringify([key,level,id,scope]),rows,mode,setMode,onDetail,en,setEn})));
+       h(Explorer,{key:JSON.stringify([key,level,id,scope]),rows,mode,setMode,onDetail,en,setEn,school,setSchool})));
  };
 }
